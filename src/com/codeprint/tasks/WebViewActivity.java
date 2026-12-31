@@ -235,7 +235,7 @@ public class WebViewActivity extends Activity {
     }
 
     /** Writes a data: URL the page handed over to a file and opens the share sheet. */
-    private class SaveBridge {
+    public class SaveBridge {
         @JavascriptInterface
         public void onBlob(final String dataUrl, final String name) {
             runOnUiThread(new Runnable() {
