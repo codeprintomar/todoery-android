@@ -67,6 +67,23 @@ def patch_manifest(path):
     print("manifest patched")
 
 
+def patch_filepaths(root):
+    """The share sheet needs a cache-path entry the TWA base APK never declared."""
+    path = os.path.join(root, "res", "xml", "filepaths.xml")
+    if not os.path.exists(path):
+        print("filepaths.xml missing, skipping")
+        return
+    with open(path, encoding="utf-8") as fh:
+        xml = fh.read()
+    if "cache-path" in xml:
+        print("filepaths.xml already patched")
+        return
+    xml = xml.replace("</paths>", '    <cache-path name="dl" path="dl/" />\n</paths>')
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(xml)
+    print("filepaths.xml patched")
+
+
 def patch_yml(path):
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
@@ -91,6 +108,7 @@ def main():
     root = sys.argv[1]
     patch_manifest(os.path.join(root, "AndroidManifest.xml"))
     patch_yml(os.path.join(root, "apktool.yml"))
+    patch_filepaths(root)
 
 
 if __name__ == "__main__":
