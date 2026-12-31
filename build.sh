@@ -41,7 +41,7 @@ python3 tools/patch_manifest.py "$WORK/base"
 echo "== 3/6 compile WebView activity"
 mkdir -p "$WORK/classes" "$WORK/dex"
 if ! "$JAVAC" -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
-  -d "$WORK/classes" src/com/codeprint/tasks/WebViewActivity.java > "$WORK/javac.log" 2>&1; then
+  -d "$WORK/classes" $(find src -name '*.java') > "$WORK/javac.log" 2>&1; then
   cat "$WORK/javac.log"
   exit 1
 fi
