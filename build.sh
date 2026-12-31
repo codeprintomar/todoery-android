@@ -40,8 +40,12 @@ python3 tools/patch_manifest.py "$WORK/base"
 
 echo "== 3/6 compile WebView activity"
 mkdir -p "$WORK/classes" "$WORK/dex"
-"$JAVAC" -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
-  -d "$WORK/classes" src/com/codeprint/tasks/WebViewActivity.java 2>&1 | grep -v 'bootstrap class path' || true
+if ! "$JAVAC" -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
+  -d "$WORK/classes" src/com/codeprint/tasks/WebViewActivity.java > "$WORK/javac.log" 2>&1; then
+  cat "$WORK/javac.log"
+  exit 1
+fi
+grep -v 'bootstrap class path' "$WORK/javac.log" || true
 # shellcheck disable=SC2046
 "$BUILD_TOOLS/d8" --min-api 24 --lib "$ANDROID_JAR" --output "$WORK/dex" \
   $(find "$WORK/classes" -name '*.class')
