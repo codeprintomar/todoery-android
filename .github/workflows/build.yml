@@ -1,0 +1,56 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android build tools + platform
+        run: |
+          set -euo pipefail
+          curl -sSL -o /tmp/bt.zip https://dl.google.com/android/repository/build-tools_r36_linux.zip
+          curl -sSL -o /tmp/plat.zip https://dl.google.com/android/repository/platform-36_r02.zip
+          unzip -q /tmp/bt.zip -d "$RUNNER_TEMP/sdk"
+          unzip -q /tmp/plat.zip -d "$RUNNER_TEMP/sdk"
+          ls "$RUNNER_TEMP/sdk"
+
+      - name: Install apktool
+        run: |
+          curl -sSL -o /tmp/apktool.jar \
+            https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
+
+      - name: Build and sign
+        env:
+          APKTOOL_JAR: /tmp/apktool.jar
+          BUILD_TOOLS: ${{ runner.temp }}/sdk/android-16
+          ANDROID_JAR: ${{ runner.temp }}/sdk/android-36/android.jar
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+          VERSION: '2.0'
+        run: |
+          chmod +x build.sh
+          ./build.sh 2>&1 | tee build.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: todoery-webview-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
