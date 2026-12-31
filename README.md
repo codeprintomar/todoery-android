@@ -18,25 +18,40 @@ autofill disabled at every level:
 Everything else the shipped APK does is kept, because the build starts from the
 shipped APK itself:
 
-- package `com.codeprint.tasks`, same signing key → installs as an in-place
-  update of the current app (versionCode 8, versionName 2.0).
+- package `com.codeprint.tasks`, versionCode 8, versionName 2.0.
 - the home-screen widget (`TaskWidget`, `TaskWidgetService`, boot receiver,
   10-minute refresh, tap-to-complete) is untouched.
 - the widget's `VIEW` intents (`/a/<key>/`, `?new=1`, `?task=<id>`) now open
   the in-app WebView instead of Chrome.
 - service worker and offline cache work (WebView supports them since API 24).
+- the file picker (settings → import backup) and the backup download
+  (settings → export) are wired to Android, as Chrome used to do them.
 
-Known limitation: WebView has no Web Push. The web app registers a push
-subscription through its service worker; that registration cannot happen inside
-a WebView, so push notifications while the app is closed need a native
-notification service (the widget's polling loop is the obvious model).
+## Native reminders
+
+A WebView cannot receive Web Push, so reminders are done natively
+(`TodoNotify`, `ReminderReceiver`, `BootReminderReceiver`): an inexact alarm
+polls `GET /api/todo/state` and posts a system notification for each task that
+comes due, once per task and due slot. Tapping a notification opens the app on
+that task. The alarm repeats every 15 minutes while something is due today and
+backs off to at most once every 6 hours when nothing is due; it re-arms after a
+reboot.
+
+## Signing
+
+Built APKs are signed with `todoery-2.0.keystore` (alias `android`), stored in
+the Instinct vault as "ToDo Task 2.0 keystore password" and on Drive under
+`Instinct - Organized / Android signing`. The Dec-6 key that signed 1.2.4 is
+not recoverable, so this build cannot update the old app in place: the old app
+has to be uninstalled first. **Future versions must use this same key.**
 
 ## Layout
 
 - `base/todoery.apk` — the shipped 1.2.4 TWA APK, used as the base.
-- `src/com/codeprint/tasks/WebViewActivity.java` — the new launcher.
+- `src/com/codeprint/tasks/` — the WebView launcher, reminder poller, receivers.
 - `tools/patch_manifest.py` — swaps the TWA launcher for the WebView activity,
-  sets the autofill flags, bumps the version.
+  sets the autofill flags, registers the reminder receivers, bumps the version,
+  and (with `PACKAGE=...`) can ship under another app id.
 - `build.sh` — decode → patch → compile → rebuild → sign → verify.
 
 ## Building
@@ -51,7 +66,7 @@ ANDROID_JAR=/path/to/platforms/android-36/android.jar \
 
 Signing uses `KEYSTORE_BASE64` (or `KEYSTORE_PATH`), `KEYSTORE_PASS`,
 `KEY_ALIAS`, `KEY_PASS`. Without them the script signs with a throwaway dev key
-and names the output `-dev.apk`, which cannot update an installed copy.
+and names the output `-dev.apk`, which cannot be installed over anything.
 
 GitHub Actions (`.github/workflows/build.yml`) runs the same script with the
 same secrets and uploads the APK as a build artifact.
