@@ -34,6 +34,8 @@ ACTIVITY_XML = (
 
 VERSION_CODE = "8"
 VERSION_NAME = "2.0"
+BASE_PACKAGE = "com.codeprint.tasks"
+TARGET_PACKAGE = os.environ.get("PACKAGE", BASE_PACKAGE).strip() or BASE_PACKAGE
 
 
 def patch_manifest(path):
@@ -84,6 +86,63 @@ def patch_filepaths(root):
     print("filepaths.xml patched")
 
 
+REMINDER_XML = (
+    '<receiver android:name="com.codeprint.tasks.ReminderReceiver" android:exported="false"/>\n'
+    '        <receiver android:name="com.codeprint.tasks.BootReminderReceiver" android:exported="false">\n'
+    '            <intent-filter>\n'
+    '                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n'
+    '            </intent-filter>\n'
+    '        </receiver>\n        '
+)
+
+
+def patch_receivers(root):
+    """Register the native reminder alarm + its reboot hook."""
+    path = os.path.join(root, "AndroidManifest.xml")
+    with open(path, encoding="utf-8") as fh:
+        xml = fh.read()
+    if "ReminderReceiver" in xml:
+        print("receivers already patched")
+        return
+    anchor = '<receiver android:enabled="true" android:exported="false" android:name="com.codeprint.tasks.BootReceiver">'
+    if xml.count(anchor) != 1:
+        raise SystemExit("boot receiver anchor not found")
+    xml = xml.replace(anchor, REMINDER_XML + anchor)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(xml)
+    print("receivers patched")
+
+
+def patch_package(root):
+    """Optionally ship under a different app id (used when the original signing key is lost).
+
+    Only the manifest package attribute and the two provider authorities change:
+    component class names stay com.codeprint.tasks.*, and the compiled R class keeps
+    pointing at the same resource ids, so the widget keeps working.
+    """
+    if TARGET_PACKAGE == BASE_PACKAGE:
+        print("package unchanged: " + BASE_PACKAGE)
+        return
+    manifest = os.path.join(root, "AndroidManifest.xml")
+    with open(manifest, encoding="utf-8") as fh:
+        xml = fh.read()
+    old = 'package="%s"' % BASE_PACKAGE
+    if xml.count(old) != 1:
+        raise SystemExit("manifest package attribute not found")
+    xml = xml.replace(old, 'package="%s"' % TARGET_PACKAGE)
+    xml = xml.replace(BASE_PACKAGE + ".androidx-startup", TARGET_PACKAGE + ".androidx-startup")
+    with open(manifest, "w", encoding="utf-8") as fh:
+        fh.write(xml)
+
+    strings = os.path.join(root, "res", "values", "strings.xml")
+    with open(strings, encoding="utf-8") as fh:
+        values = fh.read()
+    values = values.replace(BASE_PACKAGE + ".fileprovider", TARGET_PACKAGE + ".fileprovider")
+    with open(strings, "w", encoding="utf-8") as fh:
+        fh.write(values)
+    print("package patched to " + TARGET_PACKAGE)
+
+
 def patch_yml(path):
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
@@ -109,6 +168,8 @@ def main():
     patch_manifest(os.path.join(root, "AndroidManifest.xml"))
     patch_yml(os.path.join(root, "apktool.yml"))
     patch_filepaths(root)
+    patch_receivers(root)
+    patch_package(root)
 
 
 if __name__ == "__main__":
