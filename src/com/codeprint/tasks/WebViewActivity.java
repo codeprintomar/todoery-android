@@ -174,6 +174,24 @@ public class WebViewActivity extends Activity {
         if (!restored) {
             webView.loadUrl(urlFromIntent(getIntent()));
         }
+
+        // Native reminders (a WebView cannot receive Web Push).
+        TodoNotify.ensureChannel(this);
+        TodoNotify.schedule(this, 60L * 1000L);
+        requestNotificationPermission();
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) {
+            return;
+        }
+        try {
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2001);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Keeps the app's own pages inside the WebView; sends everything else to a real browser. */
